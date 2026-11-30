@@ -100,7 +100,7 @@ python3 scripts/resolve.py release-set.json -o release-set.lock.json \
 ## The proof: `doctests/`
 
 Five executable specs, run on **linux-x86_64, linux-arm64 and macOS arm64**;
-every spec but the blockchain and delivery ones also runs on **Windows x86_64** (see
+every spec but the blockchain one also runs on **Windows x86_64** (see
 [Windows](#windows)). They use only released artifacts: tools downloaded from GitHub releases at the
 pinned tags, modules installed from the catalog at the pinned versions and
 checksum-verified on the way in.
@@ -160,8 +160,8 @@ Everything is the **portable** variant, end to end. A dev build RPATHs into
 
 ### Windows
 
-`headless-storage-module`, `basecamp-appimage-smoke` and `basecamp-ui` also
-run on Windows.
+`headless-storage-module`, `headless-delivery-module`, `basecamp-appimage-smoke`
+and `basecamp-ui` also run on Windows.
 Nix does not run there, so the `doctests-windows` job calls
 [logos-windows-ci](https://github.com/logos-co/logos-windows-ci). It builds this
 repo's `flake.nix` on Linux and stages each target as a directory beside the
@@ -191,9 +191,12 @@ and uninstalls it. A silent install registers an uninstaller and adds
 shortcuts for the current user, so a Basecamp already installed there would
 lose its own: the helper saves them before the install and restores them after
 the uninstall. `headless-blockchain-module` has no Windows half
-(`blockchain_module` publishes no Windows build), and neither has
-`headless-delivery-module` (the RLN chain `delivery_module` requires does not
-load on Windows), so each is a skip that says so.
+(`blockchain_module` publishes no Windows build), so it is a skip that says
+so. `headless-delivery-module`'s Windows half is switched off with a
+`disabled` reason in `scripts/select-specs.py`, since the RLN chain
+`delivery_module` requires does not load on Windows
+([logos-execution-zone#1158](https://github.com/logos-blockchain/logos-execution-zone/issues/1158)):
+it is a skip that says so until that entry is removed.
 
 The probe sources live twice: inline in the specs, which build them on Linux and
 macOS, and in `doctests/probes/`, which the flake cross-builds.

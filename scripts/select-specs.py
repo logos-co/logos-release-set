@@ -36,8 +36,9 @@ BUILDER = ["logos-module-builder"]
 #   windows   — the spec's Windows half, if it has one: what that half needs
 #               instead of `packages`, the flake.nix targets its leg stages
 #               besides logosctl/ and release-set/, and `basecamp` when it also
-#               stages Basecamp's own outputs at the pinned commit. A spec
-#               without one is skipped on Windows.
+#               stages Basecamp's own outputs at the pinned commit, and
+#               `disabled`, a reason, to switch that half off. A spec without
+#               one, or with it disabled, is skipped on Windows.
 SPECS = {
     # Each headless spec also loads `openmetrics` and scrapes /metrics, so that
     # package must publish this platform's variant too.
@@ -50,7 +51,16 @@ SPECS = {
                                    "packages": ["delivery_module", "rln_module", "rln_lez_module",
                                                 "membership_allocation_client_module",
                                                 "openmetrics"],
-                                   "devUtils": BUILDER},
+                                   "devUtils": BUILDER,
+                                   "windows": {"packages": ["delivery_module", "rln_module",
+                                                            "rln_lez_module",
+                                                            "membership_allocation_client_module",
+                                                            "openmetrics"],
+                                               "targets": ["probe-delivery"],
+                                               "disabled": "the RLN chain delivery_module requires does "
+                                                           "not load on Windows "
+                                                           "(https://github.com/logos-blockchain/"
+                                                           "logos-execution-zone/issues/1158)"}},
     "headless-blockchain-module": {"apps": CTL,
                                    "packages": ["blockchain_module", "openmetrics"],
                                    "devUtils": BUILDER},
@@ -83,7 +93,7 @@ def specs_covering(name, lock, platform=None):
     for spec, needs in sorted(SPECS.items()):
         packages = needs["packages"]
         if platform == WINDOWS:
-            if "windows" not in needs:
+            if "windows" not in needs or "disabled" in needs["windows"]:
                 continue
             packages = needs["windows"]["packages"]
         packages = every_package if packages == ["*"] else packages
@@ -107,6 +117,8 @@ def missing_for(spec, lock, entries, platform):
         # Say whether the artifacts such a half would need exist there at all.
         gaps = artifact_gaps(needs["apps"], needs["packages"], lock, entries, platform)
         return ["the spec has no Windows half" + (f"; {gaps[0]}" if gaps else "")]
+    if platform == WINDOWS and "disabled" in needs["windows"]:
+        return [f"the spec's Windows half is switched off: {needs['windows']['disabled']}"]
     packages = needs["windows"]["packages"] if platform == WINDOWS else needs["packages"]
     return artifact_gaps(needs["apps"], packages, lock, entries, platform)
 
