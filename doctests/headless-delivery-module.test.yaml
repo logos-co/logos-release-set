@@ -23,10 +23,12 @@ intro: |
   over HTTP. `delivery_module` is the rendered-text kind of metrics source, so
   this also exercises the scraper's parse-and-merge path.
 
-  The spec runs on Windows too. Nix does not run there, so CI prepares that leg
-  on Linux: it unpacks the pinned release's `logosctl-x86_64-windows.zip` and
-  cross-builds the probe with the pinned builder, then runs the steps marked
-  for Windows on `windows-latest`, metrics included.
+  `delivery_module` requires `rln_module`, which in turn requires
+  `rln_lez_module` and `membership_allocation_client_module`. Loading
+  `delivery_module` loads the whole chain, so it is installed too.
+
+  The spec has no Windows half: the RLN chain `delivery_module` requires does
+  not load on Windows.
 
 what_you_build: "The pinned `delivery_module`, installed from the catalog, started headlessly, and observed through a purpose-built probe module."
 
@@ -37,13 +39,12 @@ what_you_learn:
   - How to subscribe to a dependency's typed events from another module
   - Why a probe subscribes before the lifecycle call that fires the event
   - 'Which module serves `/metrics`, and how `"format": "text"` picks the collection convention'
-  - How the Windows half runs on artifacts CI prepares on Linux
+  - Why a module's required dependencies are installed alongside it
 
 prerequisites:
   - "**A Linux or macOS machine** (linux-x86_64, linux-arm64 or macos-arm64)."
   - "**Nix** with flakes enabled — used only to build the probe module; the tool and modules under test come from released binaries."
   - "**`RELEASE_SET_DIR`** pointing at the `logos-release-set` checkout, and **`GITHUB_TOKEN`** set (resolving the set hits the GitHub API)."
-  - "**For the Windows half**, Git Bash with `curl` and `jq`, in a directory holding this repository's `flake.nix` targets as `logos-windows-ci` stages them: `release-set/`, `logosctl/` and `probe-delivery/`."
 
 sections:
   - title: "Resolve the release set"
@@ -58,16 +59,6 @@ sections:
         run: '"$RELEASE_SET_DIR/doctests/release-set.sh" lock'
         code_block: "./doctests/release-set.sh lock"
         check_file: "release-set.lock.json"
-      - title: "Read the pins"
-        platform: windows
-        text: |
-          Windows resolves nothing. CI read the lock on Linux to pin this leg's
-          inputs, the builder tag and the `logosctl` release, and staged
-          `release-set.json` with a helper that reads it.
-        run: "bash release-set/windows.sh pins"
-        code_block: "bash release-set/windows.sh pins"
-        expect_contains:
-          - "delivery_module"
 
   - title: "Fetch the pinned runtime"
     step: true
@@ -86,16 +77,6 @@ sections:
         platform: [linux, macos]
         run: '"$RELEASE_SET_DIR/doctests/release-set.sh" fetch logos-logoscore-cli logosctl'
         code_block: "./doctests/release-set.sh fetch logos-logoscore-cli logosctl"
-        check_file: "bin/logosctl"
-      - title: "Use the staged release"
-        platform: windows
-        text: |
-          On Windows the pinned release's `logosctl-x86_64-windows.zip` is
-          already here, unpacked as `logosctl/`. The helper writes the same
-          `./bin/logosctl` wrapper as `fetch` does elsewhere; `logosctl.exe`
-          stays in its bundle, next to `logos_host.exe` and the modules it ships.
-        run: "bash release-set/windows.sh link logosctl"
-        code_block: "bash release-set/windows.sh link logosctl"
         check_file: "bin/logosctl"
 
   - title: "Start a session"
@@ -124,16 +105,6 @@ sections:
         run: |
           mkdir -p home
           HOME="$(pwd)/home" ./bin/logosctl --config-dir ./session daemon start --detach
-        code_block: "logosctl --config-dir ./session daemon start --detach"
-      - title: "Start the daemon"
-        platform: windows
-        text: |
-          The same command. `logosctl` is a native Windows program, so `HOME`
-          is given in Windows form; the storage module reads it before
-          `USERPROFILE`.
-        run: |
-          mkdir -p home
-          HOME="$(cygpath -m "$PWD")/home" ./bin/logosctl --config-dir ./session daemon start --detach
         code_block: "logosctl --config-dir ./session daemon start --detach"
       - title: "Confirm it is up"
         run: "./bin/logosctl --config-dir ./session daemon status"
@@ -167,15 +138,21 @@ sections:
         expect_contains:
           - "sha256 OK"
           - '"installed":['
-      - title: "Download, verify and install"
-        platform: windows
+      - title: "Install the RLN modules it requires"
+        platform: [linux, macos]
         text: |
-          The same two commands. With no lock on Windows, the helper takes the
-          expected `sha256` from the catalog index the resolver reads.
-        run: "bash release-set/windows.sh ctl-install delivery_module"
+          `delivery_module` declares `rln_module` as a required dependency, and
+          `rln_module` requires `rln_lez_module` and
+          `membership_allocation_client_module`. `module load delivery_module`
+          loads the whole chain and fails if any of it is missing, even for a
+          node whose preset has RLN off.
+        run: |
+          for pkg in rln_module rln_lez_module membership_allocation_client_module; do
+            "$RELEASE_SET_DIR/doctests/release-set.sh" ctl-install "$pkg" || exit
+          done
         code_block: |
-          logosctl package download delivery_module --version <pinned> -o packages
-          logosctl package install --file packages/delivery_module-*.lgx -y
+          logosctl package download <each> --version <pinned> -o packages
+          logosctl package install --file packages/<each>.lgx -y
         expect_contains:
           - "sha256 OK"
           - '"installed":['
@@ -184,15 +161,6 @@ sections:
         text: |
           `openmetrics` serves the `/metrics` endpoint later in this doc-test.
         run: '"$RELEASE_SET_DIR/doctests/release-set.sh" ctl-install openmetrics'
-        code_block: |
-          logosctl package download openmetrics --version <pinned> -o packages
-          logosctl package install --file packages/openmetrics-*.lgx -y
-        expect_contains:
-          - "sha256 OK"
-          - '"installed":['
-      - title: "Install the metrics scraper too"
-        platform: windows
-        run: "bash release-set/windows.sh ctl-install openmetrics"
         code_block: |
           logosctl package download openmetrics --version <pinned> -o packages
           logosctl package install --file packages/openmetrics-*.lgx -y
@@ -372,8 +340,6 @@ sections:
           and the delivery module came from the catalog as a portable variant; a
           dev build would RPATH into `/nix/store` and refuse to load beside them.
           Nix only sees files git knows about, so the probe is committed first.
-          The link is named after the target CI cross-builds for Windows, so
-          the next step reads the same path on every platform.
         run: |
           cd probe
           git init -q . && git add -A
@@ -385,15 +351,11 @@ sections:
         check_file: "probe-delivery"
 
       - title: "Install the probe"
-        platform: [linux, macos, windows]
+        platform: [linux, macos]
         text: |
           A path ending in `.lgx` is read as a file, so this never touches the
           catalog. The probe is unsigned and installs anyway: the session's
           `signature_policy` defaults to `warn`.
-
-          On Windows, `probe-delivery/` holds the probe CI cross-built with the
-          same pinned builder from `doctests/probes/delivery`: the files above,
-          which `scripts/check-probes.py` keeps identical to this spec.
         run: "./bin/logosctl --config-dir ./session package install --file probe-delivery/*.lgx -y"
         code_block: "logosctl package install --file probe-delivery/*.lgx -y"
         expect_contains:
