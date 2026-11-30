@@ -5,7 +5,7 @@ one file naming the exact release of every Logos component that is published and
 supported as a unit, plus the machinery to prove that set actually works.
 
 ```
-release-set.json          what a human pins   (6 tags + 15 versions + the tutorial)
+release-set.json          what a human pins   (6 tags + 16 versions + the tutorial)
         │
         │  scripts/resolve.py
         ▼
@@ -85,8 +85,7 @@ The module-name → submodule-directory mapping is read from each submodule's ow
 `lez_core` lives in `logos-execution-zone-module`, and the LEZ
 directories drop the `logos-` prefix entirely. A submodule that holds several
 modules lists each subdirectory as a `module = <dir>` line in the catalog's
-`.gitmodules`, and each `<dir>/metadata.json` names one: both RLN modules come
-from `logos-rln-modules`.
+`.gitmodules`, and each `<dir>/metadata.json` names one.
 
 `sha256` is best-effort: the catalog publishes one for every `.lgx`, GitHub
 release assets often do not. When it is unavailable the field is omitted rather
@@ -101,7 +100,7 @@ python3 scripts/resolve.py release-set.json -o release-set.lock.json \
 ## The proof: `doctests/`
 
 Five executable specs, run on **linux-x86_64, linux-arm64 and macOS arm64**;
-every spec but the blockchain one also runs on **Windows x86_64** (see
+every spec but the blockchain and delivery ones also runs on **Windows x86_64** (see
 [Windows](#windows)). They use only released artifacts: tools downloaded from GitHub releases at the
 pinned tags, modules installed from the catalog at the pinned versions and
 checksum-verified on the way in.
@@ -116,7 +115,7 @@ download with `logosctl` too, then install into Basecamp's user directory with
 | Spec | What it proves |
 |---|---|
 | `headless-storage-module` | Installs the pinned storage module, waits for the node the package downloader starts and drives it; a probe module calls it and catches its events; `/metrics` is scraped |
-| `headless-delivery-module` | Same for delivery, subscribing before start so `nodeStarted` is deterministic |
+| `headless-delivery-module` | Same for delivery, with the RLN modules it requires, subscribing before start so `nodeStarted` is deterministic |
 | `headless-blockchain-module` | Same for blockchain, joined to the testnet with the guide's peer set |
 | `basecamp-appimage-smoke` | The **shipped** Basecamp artifact boots on a user-dir full of pinned modules and stays clean; on Windows its installer installs it and its uninstaller removes it |
 | `basecamp-ui` | Basecamp's UI actually works, driven headlessly through the QML inspector |
@@ -161,8 +160,8 @@ Everything is the **portable** variant, end to end. A dev build RPATHs into
 
 ### Windows
 
-`headless-storage-module`, `headless-delivery-module`, `basecamp-appimage-smoke`
-and `basecamp-ui` also run on Windows.
+`headless-storage-module`, `basecamp-appimage-smoke` and `basecamp-ui` also
+run on Windows.
 Nix does not run there, so the `doctests-windows` job calls
 [logos-windows-ci](https://github.com/logos-co/logos-windows-ci). It builds this
 repo's `flake.nix` on Linux and stages each target as a directory beside the
@@ -192,8 +191,9 @@ and uninstalls it. A silent install registers an uninstaller and adds
 shortcuts for the current user, so a Basecamp already installed there would
 lose its own: the helper saves them before the install and restores them after
 the uninstall. `headless-blockchain-module` has no Windows half
-(`blockchain_module` publishes no Windows build), so it is a skip that says
-so.
+(`blockchain_module` publishes no Windows build), and neither has
+`headless-delivery-module` (the RLN chain `delivery_module` requires does not
+load on Windows), so each is a skip that says so.
 
 The probe sources live twice: inline in the specs, which build them on Linux and
 macOS, and in `doctests/probes/`, which the flake cross-builds.
