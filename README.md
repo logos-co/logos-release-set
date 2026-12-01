@@ -5,7 +5,7 @@ one file naming the exact release of every Logos component that is published and
 supported as a unit, plus the machinery to prove that set actually works.
 
 ```
-release-set.json          what a human pins   (6 tags + 15 versions + the tutorial)
+release-set.json          what a human pins   (6 tags + 16 versions + the tutorial)
         │
         │  scripts/resolve.py
         ▼
@@ -85,8 +85,7 @@ The module-name → submodule-directory mapping is read from each submodule's ow
 `lez_core` lives in `logos-execution-zone-module`, and the LEZ
 directories drop the `logos-` prefix entirely. A submodule that holds several
 modules lists each subdirectory as a `module = <dir>` line in the catalog's
-`.gitmodules`, and each `<dir>/metadata.json` names one: both RLN modules come
-from `logos-rln-modules`.
+`.gitmodules`, and each `<dir>/metadata.json` names one.
 
 `sha256` is best-effort: the catalog publishes one for every `.lgx`, GitHub
 release assets often do not. When it is unavailable the field is omitted rather
@@ -116,7 +115,7 @@ download with `logosctl` too, then install into Basecamp's user directory with
 | Spec | What it proves |
 |---|---|
 | `headless-storage-module` | Installs the pinned storage module, waits for the node the package downloader starts and drives it; a probe module calls it and catches its events; `/metrics` is scraped |
-| `headless-delivery-module` | Same for delivery, subscribing before start so `nodeStarted` is deterministic |
+| `headless-delivery-module` | Same for delivery, with the RLN modules it requires, subscribing before start so `nodeStarted` is deterministic |
 | `headless-blockchain-module` | Same for blockchain, joined to the testnet with the guide's peer set |
 | `basecamp-appimage-smoke` | The **shipped** Basecamp artifact boots on a user-dir full of pinned modules and stays clean; on Windows its installer installs it and its uninstaller removes it |
 | `basecamp-ui` | Basecamp's UI actually works, driven headlessly through the QML inspector |
@@ -193,7 +192,11 @@ shortcuts for the current user, so a Basecamp already installed there would
 lose its own: the helper saves them before the install and restores them after
 the uninstall. `headless-blockchain-module` has no Windows half
 (`blockchain_module` publishes no Windows build), so it is a skip that says
-so.
+so. `headless-delivery-module`'s Windows half is switched off with a
+`disabled` reason in `scripts/select-specs.py`, since the RLN chain
+`delivery_module` requires does not load on Windows
+([logos-execution-zone#1158](https://github.com/logos-blockchain/logos-execution-zone/issues/1158)):
+it is a skip that says so until that entry is removed.
 
 The probe sources live twice: inline in the specs, which build them on Linux and
 macOS, and in `doctests/probes/`, which the flake cross-builds.

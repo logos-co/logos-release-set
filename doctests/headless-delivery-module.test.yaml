@@ -23,10 +23,15 @@ intro: |
   over HTTP. `delivery_module` is the rendered-text kind of metrics source, so
   this also exercises the scraper's parse-and-merge path.
 
-  The spec runs on Windows too. Nix does not run there, so CI prepares that leg
+  `delivery_module` requires `rln_module`, which in turn requires
+  `rln_lez_module` and `membership_allocation_client_module`. Loading
+  `delivery_module` loads the whole chain, so it is installed too.
+
+  The spec has a Windows half. Nix does not run there, so CI prepares that leg
   on Linux: it unpacks the pinned release's `logosctl-x86_64-windows.zip` and
   cross-builds the probe with the pinned builder, then runs the steps marked
-  for Windows on `windows-latest`, metrics included.
+  for Windows on `windows-latest`, metrics included. That leg is switched off
+  in `scripts/select-specs.py` while the RLN chain does not load on Windows.
 
 what_you_build: "The pinned `delivery_module`, installed from the catalog, started headlessly, and observed through a purpose-built probe module."
 
@@ -37,6 +42,7 @@ what_you_learn:
   - How to subscribe to a dependency's typed events from another module
   - Why a probe subscribes before the lifecycle call that fires the event
   - 'Which module serves `/metrics`, and how `"format": "text"` picks the collection convention'
+  - Why a module's required dependencies are installed alongside it
   - How the Windows half runs on artifacts CI prepares on Linux
 
 prerequisites:
@@ -176,6 +182,36 @@ sections:
         code_block: |
           logosctl package download delivery_module --version <pinned> -o packages
           logosctl package install --file packages/delivery_module-*.lgx -y
+        expect_contains:
+          - "sha256 OK"
+          - '"installed":['
+      - title: "Install the RLN modules it requires"
+        platform: [linux, macos]
+        text: |
+          `delivery_module` declares `rln_module` as a required dependency, and
+          `rln_module` requires `rln_lez_module` and
+          `membership_allocation_client_module`. `module load delivery_module`
+          loads the whole chain and fails if any of it is missing, even for a
+          node whose preset has RLN off.
+        run: |
+          for pkg in rln_module rln_lez_module membership_allocation_client_module; do
+            "$RELEASE_SET_DIR/doctests/release-set.sh" ctl-install "$pkg" || exit
+          done
+        code_block: |
+          logosctl package download <each> --version <pinned> -o packages
+          logosctl package install --file packages/<each>.lgx -y
+        expect_contains:
+          - "sha256 OK"
+          - '"installed":['
+      - title: "Install the RLN modules it requires"
+        platform: windows
+        run: |
+          for pkg in rln_module rln_lez_module membership_allocation_client_module; do
+            bash release-set/windows.sh ctl-install "$pkg" || exit
+          done
+        code_block: |
+          logosctl package download <each> --version <pinned> -o packages
+          logosctl package install --file packages/<each>.lgx -y
         expect_contains:
           - "sha256 OK"
           - '"installed":['
