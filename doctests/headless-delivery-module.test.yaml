@@ -10,7 +10,7 @@ intro: |
   catalog at the pinned version and checksum-verified before install.
 
   Initialization follows the
-  [Run a Logos node](https://docs.logos.co/run-a-node) guide for Testnet v0.3,
+  [Run a Logos node](https://docs.logos.co/run-a-node) guide for Testnet v0.4,
   adjusted for a CI host with no public IP.
 
   A **probe module** — built with the `logos-module-builder` release this set

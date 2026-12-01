@@ -42,11 +42,11 @@ PLATFORM = select.WINDOWS
 # that reads them (Windows has no lock).
 COMMON_TARGETS = ["logosctl", "release-set"]
 
-# The released Windows artifacts flake.nix stages: (app, asset name prefix,
+# The released Windows artifacts flake.nix stages: (app, asset name prefix(es),
 # flake input).
 WINDOWS_ASSETS = [("logos-logoscore-cli", "logosctl", "logosctl-windows"),
                   ("logos-package-manager", "lgpm", "lgpm-windows"),
-                  ("logos-basecamp", "LogosBasecamp", "basecamp-setup")]
+                  ("logos-basecamp", ("logos-basecamp", "LogosBasecamp"), "basecamp-setup")]
 
 
 def override_args(lock):
@@ -57,14 +57,20 @@ def override_args(lock):
         ref = builder.get("flakeRef") or f"github:{builder['repo']}/{builder['tag']}"
         args += ["--override-input", "logos-module-builder", ref]
     for app, prefix, flake_input in WINDOWS_ASSETS:
-        for asset in (entries.get(app) or {}).get("assets", []):
-            if asset.get("platform") == PLATFORM and asset["name"].startswith(prefix):
-                url = asset["url"]
-                # A zip unpacks like a tarball; the installer is one file.
-                if url.endswith(".exe"):
-                    url = "file+" + url
-                args += ["--override-input", flake_input, url]
-                break
+        entry = entries.get(app) or {}
+        win_assets = [a for a in entry.get("assets", []) if a.get("platform") == PLATFORM]
+        matched = next((a for a in win_assets if a["name"].startswith(prefix)), None)
+        if win_assets and not matched:
+            names = [a["name"] for a in win_assets]
+            raise RuntimeError(
+                f"{app}: no {PLATFORM} asset matches {prefix!r} in {names}"
+            )
+        if matched:
+            url = matched["url"]
+            # A zip unpacks like a tarball; the installer is one file.
+            if url.endswith(".exe"):
+                url = "file+" + url
+            args += ["--override-input", flake_input, url]
     return args
 
 

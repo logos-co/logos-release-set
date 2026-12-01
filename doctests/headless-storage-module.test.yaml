@@ -11,9 +11,9 @@ intro: |
   package manager in one — is downloaded from its GitHub release at the tag the
   release set pins; `storage_module` is pulled from the module catalog at the
   pinned version and installed into the session, checksum-verified against the
-  catalog index. The node comes up as the
-  [Run a Logos node](https://docs.logos.co/run-a-node) guide describes for
-  Testnet v0.3: the package downloader starts it.
+  catalog index. As the [Run a Logos node](https://docs.logos.co/run-a-node)
+  guide describes for Testnet v0.4, the package downloader brings the node up
+  on demand (or when asked with `startStorage`).
 
   Then it goes two steps further than "the module loads". It builds a small
   **probe module** with the `logos-module-builder` release the set pins, and
@@ -477,14 +477,17 @@ sections:
   - title: "Wait for the storage node"
     step: true
     text: |
-      Testnet v0.3 changed how a storage node comes up. The package downloader
-      fetches packages through `storage_module`, so it starts the node itself,
-      with its saved configuration or the defaults on first use; as the
-      [Run a Logos node](https://docs.logos.co/run-a-node) guide says, there is
-      nothing to `init` or `start`. Installing the pinned package reloaded the
-      module and the downloader started it again, so the node that comes up is
-      the pinned one.
+      In `logosctl` 0.4, `package_downloader` leaves the storage node idle until
+      a `logos:` download needs it or a consumer asks for it with `startStorage`
+      (and restarts it when `storage_module` reloads). Call `startStorage` so the
+      pinned node initializes and starts with its default configuration, then
+      wait until `isRunning` turns `true`.
     steps:
+      - title: "Ask the downloader to start the storage node"
+        run: "./bin/logosctl --config-dir ./session call package_downloader startStorage"
+        code_block: "logosctl call package_downloader startStorage"
+        expect_contains:
+          - '"success":true'
       - title: "Wait until it is running"
         text: |
           The node reports running only once its bootstrap dials resolve. On a

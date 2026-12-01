@@ -10,7 +10,7 @@ intro: |
   module catalog at the pinned version and checksum-verified before install.
 
   Initialization follows the
-  [Run a Logos node](https://docs.logos.co/run-a-node) guide for Testnet v0.3 —
+  [Run a Logos node](https://docs.logos.co/run-a-node) guide for Testnet v0.4 —
   the real testnet peer set, `generate_user_config`, then `start` — stopping
   short of the parts a CI runner cannot do (faucet funding and blend-network
   participation both need a public IP and on-chain funds).
@@ -33,7 +33,7 @@ what_you_build: "The pinned `blockchain_module`, installed from the catalog, joi
 what_you_learn:
   - How a release set pins tools by release tag and modules by catalog version
   - How to install an exact module version with `logosctl package download --version`
-  - How to generate a node config, turn on its metrics, and start a blockchain node headlessly
+  - How to generate a node config and start a blockchain node headlessly
   - How to query chain state with `get_cryptarchia_info`
   - How to subscribe to a dependency's events from another module
   - Which module serves `/metrics`, and how a module becomes scrapeable
@@ -396,9 +396,11 @@ sections:
     step: true
     text: |
       The Run a Logos node guide's blockchain step. `generate_user_config` takes the
-      testnet's initial peers and writes `user_config.yaml` into the **daemon's**
-      working directory; `start` then takes that path plus an empty second
-      argument (no deployment file is needed any more).
+      testnet's initial peers and writes `user_config.yaml` (with only the
+      bootstrap peers; every other setting, including
+      `tracing.metrics.open_metrics.enabled: true`, uses its default) into the
+      **daemon's** working directory; `start` then takes that path plus an empty
+      second argument (no deployment file is needed any more).
     steps:
       - title: "Write the testnet peer set"
         text: "The initial peers from the Run a Logos node guide, verbatim."
@@ -418,17 +420,6 @@ sections:
         run: './bin/logosctl --config-dir ./session call blockchain_module generate_user_config "$(cat peers.json)"'
         code_block: 'logosctl call blockchain_module generate_user_config "$(cat peers.json)"'
         check_file: "user_config.yaml"
-      - title: "Turn on the node's metrics"
-        text: |
-          The generated config writes `tracing.metrics.enable_open_metrics: false`.
-          The node reads it once at `start`, and while it is off
-          `collectOpenMetricsText()` returns an empty document.
-        run: |
-          sed -i.orig 's/enable_open_metrics: false/enable_open_metrics: true/' user_config.yaml
-          grep -n 'enable_open_metrics' user_config.yaml
-        code_block: "sed -i 's/enable_open_metrics: false/enable_open_metrics: true/' user_config.yaml"
-        expect_contains:
-          - "enable_open_metrics: true"
       - title: "Start the node"
         run: './bin/logosctl --config-dir ./session call blockchain_module start "$(pwd)/user_config.yaml" ""'
         code_block: 'logosctl call blockchain_module start /path/to/user_config.yaml ""'
