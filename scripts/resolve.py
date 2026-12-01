@@ -34,6 +34,7 @@ requests/hour is nowhere near enough.
 
 import argparse
 import base64
+import http.client
 import json
 import os
 import re
@@ -103,7 +104,7 @@ def _request(url, accept="application/vnd.github+json", retries=3):
                 time.sleep(2 ** attempt * 3)
                 continue
             raise GitHubError(f"HTTP {exc.code} for {url}: {exc.read()[:200]!r}") from exc
-        except urllib.error.URLError as exc:
+        except (urllib.error.URLError, http.client.HTTPException, OSError) as exc:
             last = exc
             if attempt < retries - 1:
                 time.sleep(2 ** attempt * 3)
