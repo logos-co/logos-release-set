@@ -503,11 +503,11 @@ sections:
         run: |
           ./bin/logosctl --config-dir ./session call delivery_module getAvailableNodeInfoIDs
           ./bin/logosctl --config-dir ./session call delivery_module getNodeInfo Version
-          ./bin/logosctl --config-dir ./session call delivery_module getNodeInfo MyBoundPorts
+          ./bin/logosctl --config-dir ./session call delivery_module getNodeInfo BoundPorts
         code_block: |
           logosctl call delivery_module getAvailableNodeInfoIDs
           logosctl call delivery_module getNodeInfo Version
-          logosctl call delivery_module getNodeInfo MyBoundPorts
+          logosctl call delivery_module getNodeInfo BoundPorts
         expect_contains:
           # The success flag, not the mere presence of a result envelope — a
           # module answering success:false also prints a "result", which is
